@@ -36,6 +36,18 @@
         "susi.html"
       ],
       "description": "Обложки с мягким градиентом: фото видно, снизу плавный переход в тело карточки"
+    },
+    "obrabotka-korpusa": {
+      "id": "obrabotka-korpusa",
+      "title": "Обработка корпуса — мини-игра",
+      "kind": "html",
+      "createdAt": "2026-12-01T12:50:28.920Z",
+      "updatedAt": "2026-12-01T12:50:28.920Z",
+      "rev": 1,
+      "files": [
+        "index.html"
+      ],
+      "description": "Мини-игра: обработка корпуса фермы пудрой за минуту"
     }
   },
   "tombstones": []

@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'" data-dsh-artifacts>
+<meta name="robots" content="noindex, nofollow" data-dsh-artifacts>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Обработка корпуса — мини-игра</title>
+<style>
+  :root{
+    --фон:#0f2f42; --панель:#12405a; --жёлтый:#f2a900;
+    --зелёный:#2e8b57; --красный:#c0392b; --светлый:#e9eef2;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%; margin:0}
+  body{
+    background:var(--фон); color:#fff; font-family:Arial,Helvetica,sans-serif;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:10px; gap:10px; overflow:hidden;
+  }
+  .шапка{
+    width:100%; max-width:760px; display:flex; align-items:center;
+    justify-content:space-between; gap:12px;
+  }
+  .логотип{font-size:15px; font-weight:bold; letter-spacing:.5px}
+  .логотип span{color:var(--жёлтый)}
+  .счёт{display:flex; gap:14px; font-size:13px}
+  .счёт b{color:var(--жёлтый)}
+  canvas{
+    background:#1b3a4b; border-radius:12px; max-width:760px; width:100%;
+    touch-action:none; box-shadow:0 12px 30px rgba(0,0,0,.35);
+  }
+  .подсказка{
+    max-width:760px; width:100%; background:var(--панель); border-radius:10px;
+    padding:10px 14px; font-size:12px; line-height:1.5; color:#c8d8e2;
+  }
+  .экран{
+    position:fixed; inset:0; background:rgba(8,24,34,.94); display:flex;
+    align-items:center; justify-content:center; padding:20px; z-index:10;
+  }
+  .окно{
+    background:#fff; color:var(--фон); border-radius:14px; padding:26px 28px;
+    max-width:420px; width:100%; text-align:center;
+  }
+  .окно h1{margin:0 0 10px; font-size:22px}
+  .окно p{margin:0 0 16px; font-size:13.5px; line-height:1.55; color:#33475b}
+  .окно ul{text-align:left; font-size:13px; line-height:1.6; color:#33475b;
+           margin:0 0 18px 18px; padding:0}
+  button{
+    background:var(--жёлтый); color:#3a2b00; border:0; border-radius:8px;
+    padding:14px 26px; font-size:15px; font-weight:bold; cursor:pointer;
+    font-family:inherit;
+  }
+  button:active{transform:translateY(1px)}
+  .скрыто{display:none !important}
+</style>
+</head>
+<body>
+
+<div class="шапка">
+  <div class="логотип">ОБРАБОТКА <span>КОРПУСА</span></div>
+  <div class="счёт">
+    <div>время: <b id="время">60</b> с</div>
+    <div>чисто: <b id="чисто">0</b>%</div>
+    <div>очки: <b id="очки">0</b></div>
+  </div>
+</div>
+
+<canvas id="поле" width="760" height="440"></canvas>
+
+<div class="подсказка">
+  Водите распылителем по подстилке. Грязные зоны темнеют, чистые светлеют.
+  Не задевайте коров — за это штраф. Цель: обработать как можно больше площади
+  за минуту.
+</div>
+
+<div class="экран" id="старт">
+  <div class="окно">
+    <h1>Обработка корпуса</h1>
+    <p>Вы — оператор дезинфекции. За минуту нужно обработать подстилку в корпусе
+       пудрой DutriRock.</p>
+    <ul>
+      <li>Водите распылителем — задевайте грязные участки</li>
+      <li>Чистые зоны светлеют, очки растут</li>
+      <li>Коровы двигаются: попадать по ним нельзя, штраф</li>
+      <li>Итог — процент обработанной площади</li>
+    </ul>
+    <button id="кнопка_старт">Начать смену</button>
+  </div>
+</div>
+
+<div class="экран скрыто" id="финал">
+  <div class="окно">
+    <h1>Смена окончена</h1>
+    <p id="итог"></p>
+    <button id="кнопка_ещё">Ещё раз</button>
+  </div>
+</div>
+
+<script>
+const поле = document.getElementById("поле");
+const ктх = поле.getContext("2d");
+const эВремя = document.getElementById("время");
+const эЧисто = document.getElementById("чисто");
+const эОчки = document.getElementById("очки");
+
+const Ш = поле.width, В = поле.height;
+const СЕТКА = 24;                     // колонки
+const КЛЕТКА = Ш / СЕТКА;
+const СТРОК = Math.floor(В / КЛЕТКА);
+
+let грязь = [];                       // 0..1 по клеткам
+let очки = 0;
+let попадания = 0;
+let секунды = 60;
+let играем = false;
+let последний = 0;
+let распылитель = {x: Ш / 2, y: В / 2, активен: false};
+let коровы = [];
+
+function обнулить() {
+  грязь = [];
+  for (let с = 0; с < СТРОК; с++) {
+    const ряд = [];
+    for (let к = 0; к < СЕТКА; к++) {
+      ряд.push(0.90 + Math.random() * 0.10);
+    }
+    грязь.push(ряд);
+  }
+  // пятна почище
+  for (let п = 0; п < 6; п++) {
+    const ск = Math.floor(Math.random() * СЕТКА);
+    const сс = Math.floor(Math.random() * СТРОК);
+    for (let дс = -1; дс <= 1; дс++) {
+      for (let дк = -1; дк <= 1; дк++) {
+        const с = сс + дс, к = ск + дк;
+        if (естьКлетка(с, к)) грязь[с][к] = Math.min(1, грязь[с][к] + 0.15);
+      }
+    }
+  }
+  коровы = [];
+  for (let и = 0; и < 5; и++) {
+    коровы.push({
+      x: 80 + Math.random() * (Ш - 160),
+      y: 70 + Math.random() * (В - 140),
+      vx: (Math.random() - 0.5) * 0.55,
+      vy: (Math.random() - 0.5) * 0.55,
+      r: 26 + Math.random() * 8
+    });
+  }
+  очки = 0;
+  попадания = 0;
+  секунды = 60;
+  обновить();
+}
+
+function естьКлетка(с, к) {
+  return с >= 0 && с < СТРОК && к >= 0 && к < СЕТКА;
+}
+
+function обновить() {
+  эВремя.textContent = Math.max(0, Math.ceil(секунды));
+  эЧисто.textContent = Math.round(процентЧистоты());
+  эОчки.textContent = Math.max(0, Math.round(очки - попадания * 10));
+}
+
+function процентЧистоты() {
+  let сумма = 0;
+  for (let с = 0; с < СТРОК; с++) {
+    for (let к = 0; к < СЕТКА; к++) {
+      сумма += 1 - грязь[с][к];
+    }
+  }
+  return сумма / (СТРОК * СЕТКА) * 100;
+}
+
+function нарисовать() {
+  ктх.clearRect(0, 0, Ш, В);
+
+  // подстилка
+  for (let с = 0; с < СТРОК; с++) {
+    for (let к = 0; к < СЕТКА; к++) {
+      const г = грязь[с][к];
+      const светлота = 205 - г * 145;
+      ктх.fillStyle = `rgb(${светлота * 0.92}, ${светлота * 0.88}, ${светлота * 0.72})`;
+      ктх.fillRect(к * КЛЕТКА, с * КЛЕТКА, КЛЕТКА + 1, КЛЕТКА + 1);
+    }
+  }
+
+  // кормушка и поилка
+  ктх.fillStyle = "#3c5566";
+  ктх.fillRect(20, В - 46, Ш - 40, 22);
+  ктх.fillStyle = "#2b7fa8";
+  ктх.fillRect(24, 16, 150, 18);
+
+  // коровы
+  коровы.forEach(к => {
+    ктх.beginPath();
+    ктх.arc(к.x, к.y, к.r, 0, Math.PI * 2);
+    ктх.fillStyle = "#f6f1e7";
+    ктх.fill();
+    ктх.lineWidth = 3;
+    ктх.strokeStyle = "#1d1d1b";
+    ктх.stroke();
+    ктх.beginPath();
+    ктх.arc(к.x - к.r * 0.35, к.y - к.r * 0.2, к.r * 0.28, 0, Math.PI * 2);
+    ктх.fillStyle = "#1d1d1b";
+    ктх.fill();
+  });
+
+  // облако распыла
+  if (распылитель.активен) {
+    const градиент = ктх.createRadialGradient(
+      распылитель.x, распылитель.y, 4,
+      распылитель.x, распылитель.y, 58);
+    градиент.addColorStop(0, "rgba(242,169,0,.75)");
+    градиент.addColorStop(1, "rgba(242,169,0,0)");
+    ктх.fillStyle = градиент;
+    ктх.beginPath();
+    ктх.arc(распылитель.x, распылитель.y, 58, 0, Math.PI * 2);
+    ктх.fill();
+  }
+
+  // распылитель
+  ктх.beginPath();
+  ктх.arc(распылитель.x, распылитель.y, 7, 0, Math.PI * 2);
+  ктх.fillStyle = "#12405a";
+  ктх.fill();
+  ктх.strokeStyle = "#fff";
+  ктх.lineWidth = 2;
+  ктх.stroke();
+}
+
+function обработать(дт) {
+  if (!распылитель.активен) return;
+  const радиус = 58;
+  const кЦентр = распылитель.x / КЛЕТКА;
+  const сЦентр = распылитель.y / КЛЕТКА;
+  const охват = Math.ceil(радиус / КЛЕТКА);
+
+  for (let с = Math.floor(сЦентр - охват); с <= Math.ceil(сЦентр + охват); с++) {
+    for (let к = Math.floor(кЦентр - охват); к <= Math.ceil(кЦентр + охват); к++) {
+      if (!естьКлетка(с, к)) continue;
+      const dx = (к + 0.5 - кЦентр) * КЛЕТКА;
+      const dy = (с + 0.5 - сЦентр) * КЛЕТКА;
+      const расстояние = Math.hypot(dx, dy);
+      if (расстояние > радиус) continue;
+      const сила = (1 - расстояние / радиус) * дт * 9;
+      const было = грязь[с][к];
+      грязь[с][к] = Math.max(0, было - сила);
+      очки += (было - грязь[с][к]) * 40;
+    }
+  }
+
+  // штраф за попадание по корове
+  коровы.forEach(к => {
+    const расстояние = Math.hypot(к.x - распылитель.x, к.y - распылитель.y);
+    if (расстояние < к.r + 18) {
+      попадания += 0.6;
+    }
+  });
+}
+
+function шаг(время) {
+  if (!играем) return;
+  const дт = Math.min(0.05, (время - последний) / 1000 || 0);
+  последний = время;
+
+  обработать(дт);
+
+  коровы.forEach(к => {
+    к.x += к.vx; к.y += к.vy;
+    if (к.x < к.r || к.x > Ш - к.r) к.vx *= -1;
+    if (к.y < к.r + 20 || к.y > В - к.r - 30) к.vy *= -1;
+  });
+
+  секунды -= дт;
+  обновить();
+  нарисовать();
+
+  if (секунды <= 0) {
+    закончить();
+    return;
+  }
+  requestAnimationFrame(шаг);
+}
+
+let очки_было = 0;
+
+function закончить() {
+  играем = false;
+  const процент = Math.round(процентЧистоты());
+  const итоговые = Math.max(0, Math.round(очки - попадания * 10 + процент * 3));
+  document.getElementById("итог").textContent =
+    `Обработано ${процент} % площади корпуса. Очки: ${итоговые}. ` +
+    (процент > 85 ? "Отличная смена — так и надо работать."
+     : процент > 65 ? "Нормально, но зоны у поилок остались грязными."
+     : "Слабо: половина корпуса не обработана, хозяйство такое не примет.");
+  document.getElementById("финал").classList.remove("скрыто");
+}
+
+function координаты(событие) {
+  const рамка = поле.getBoundingClientRect();
+  const точка = событие.touches ? событие.touches[0] : событие;
+  return {
+    x: (точка.clientX - рамка.left) * (Ш / рамка.width),
+    y: (точка.clientY - рамка.top) * (В / рамка.height)
+  };
+}
+
+поле.addEventListener("mousemove", е => {
+  const п = координаты(е);
+  распылитель.x = п.x; распылитель.y = п.y;
+  if (играем) нарисовать();
+});
+поле.addEventListener("mousedown", () => распылитель.активен = true);
+window.addEventListener("mouseup", () => распылитель.активен = false);
+поле.addEventListener("mouseleave", () => распылитель.активен = false);
+
+поле.addEventListener("touchstart", е => {
+  е.preventDefault();
+  const п = координаты(е);
+  распылитель.x = п.x; распылитель.y = п.y;
+  распылитель.активен = true;
+}, {passive: false});
+поле.addEventListener("touchmove", е => {
+  е.preventDefault();
+  const п = координаты(е);
+  распылитель.x = п.x; распылитель.y = п.y;
+  if (играем) нарисовать();
+}, {passive: false});
+поле.addEventListener("touchend", е => {
+  е.preventDefault();
+  распылитель.активен = false;
+}, {passive: false});
+
+function начать() {
+  document.getElementById("старт").classList.add("скрыто");
+  document.getElementById("финал").classList.add("скрыто");
+  обнулить();
+  играем = true;
+  последний = performance.now();
+  requestAnimationFrame(шаг);
+}
+
+document.getElementById("кнопка_старт").addEventListener("click", начать);
+document.getElementById("кнопка_ещё").addEventListener("click", начать);
+
+обнулить();
+нарисовать();
+</script>
+</body>
+</html>
