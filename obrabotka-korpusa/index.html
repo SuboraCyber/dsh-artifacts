@@ -866,6 +866,14 @@ function кадр(времяМс) {
   requestAnimationFrame(кадр);
 }
 requestAnimationFrame(кадр);
+
+// снимок состояния для проверки игры измерением (на геймплей не влияет)
+window.__игра = () => S ? {
+  x: Math.round(S.игрок.x), бак: Math.round(S.бак), время: +S.время.toFixed(1),
+  чисто: S.обработано, очки: S.очки,
+  коровы: S.коровы.map(k => [Math.round(k.x), k.завершено, +k.готово.toFixed(2)]),
+  канистры: S.канистры.map(k => [Math.round(k.x), k.взята])
+} : null;
 })();
 </script>
 </body>
