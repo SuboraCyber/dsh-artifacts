@@ -4,350 +4,842 @@
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'" data-dsh-artifacts>
 <meta name="robots" content="noindex, nofollow" data-dsh-artifacts>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Обработка корпуса — мини-игра</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#07131a">
+<title>Обработка корпуса — смена оператора</title>
 <style>
   :root{
-    --фон:#0f2f42; --панель:#12405a; --жёлтый:#f2a900;
-    --зелёный:#2e8b57; --красный:#c0392b; --светлый:#e9eef2;
+    --жёлт:#f5b301; --зелён:#39a06b; --трев:#c8482f;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
-  html,body{height:100%; margin:0}
-  body{
-    background:var(--фон); color:#fff; font-family:Arial,Helvetica,sans-serif;
-    display:flex; flex-direction:column; align-items:center; justify-content:center;
-    padding:10px; gap:10px; overflow:hidden;
-  }
-  .шапка{
-    width:100%; max-width:760px; display:flex; align-items:center;
-    justify-content:space-between; gap:12px;
-  }
-  .логотип{font-size:15px; font-weight:bold; letter-spacing:.5px}
-  .логотип span{color:var(--жёлтый)}
-  .счёт{display:flex; gap:14px; font-size:13px}
-  .счёт b{color:var(--жёлтый)}
-  canvas{
-    background:#1b3a4b; border-radius:12px; max-width:760px; width:100%;
-    touch-action:none; box-shadow:0 12px 30px rgba(0,0,0,.35);
-  }
-  .подсказка{
-    max-width:760px; width:100%; background:var(--панель); border-radius:10px;
-    padding:10px 14px; font-size:12px; line-height:1.5; color:#c8d8e2;
-  }
-  .экран{
-    position:fixed; inset:0; background:rgba(8,24,34,.94); display:flex;
-    align-items:center; justify-content:center; padding:20px; z-index:10;
-  }
-  .окно{
-    background:#fff; color:var(--фон); border-radius:14px; padding:26px 28px;
-    max-width:420px; width:100%; text-align:center;
-  }
-  .окно h1{margin:0 0 10px; font-size:22px}
-  .окно p{margin:0 0 16px; font-size:13.5px; line-height:1.55; color:#33475b}
-  .окно ul{text-align:left; font-size:13px; line-height:1.6; color:#33475b;
-           margin:0 0 18px 18px; padding:0}
-  button{
-    background:var(--жёлтый); color:#3a2b00; border:0; border-radius:8px;
-    padding:14px 26px; font-size:15px; font-weight:bold; cursor:pointer;
-    font-family:inherit;
-  }
-  button:active{transform:translateY(1px)}
+  html,body{height:100%; margin:0; background:radial-gradient(120% 100% at 50% 0%, #0e2029, #050d12 70%);
+            overflow:hidden; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;}
+  #обёртка{position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:8px;}
+  #рамка{position:relative; width:min(100%, 1000px); max-height:100%;}
+  canvas{display:block; width:100%; height:auto; border-radius:14px;
+         box-shadow:0 26px 70px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.07);
+         touch-action:none; background:#14262f;}
+  #hud{position:absolute; inset:0; pointer-events:none; padding:12px 14px;
+       display:flex; flex-direction:column; gap:8px;}
+  .строка{display:flex; gap:8px; align-items:flex-start; justify-content:space-between;}
+  .панель{display:flex; gap:12px; align-items:baseline; background:rgba(6,18,24,.62);
+          border:1px solid rgba(255,255,255,.10); backdrop-filter:blur(6px);
+          border-radius:11px; padding:7px 12px; color:#dfe9ef; font-size:13px; letter-spacing:.2px;}
+  .панель b{color:#ffd257; font-variant-numeric:tabular-nums;}
+  .время b{font-size:17px;}
+  #бак-обёртка{min-width:150px}
+  #бак-полоса{height:9px; border-radius:6px; background:rgba(255,255,255,.14); overflow:hidden; margin-top:4px;}
+  #бак-залив{height:100%; width:100%; border-radius:6px; background:linear-gradient(90deg,#58c07a,#a8e063);}
+  .мелко{font-size:11px; opacity:.72}
+  #комбо{position:absolute; left:50%; top:42%; transform:translate(-50%,-50%) scale(.6);
+         opacity:0; color:#ffe08a; font-weight:800; font-size:44px; letter-spacing:2px;
+         text-shadow:0 4px 22px rgba(0,0,0,.7); transition:opacity .18s, transform .18s; pointer-events:none}
+  #кнопки{position:absolute; left:0; right:0; bottom:0; display:flex; justify-content:space-between;
+          padding:14px 18px; pointer-events:none;}
+  .кнопка-ход{pointer-events:auto; width:86px; height:86px; border-radius:50%;
+       border:1px solid rgba(255,255,255,.22); background:rgba(12,28,36,.52);
+       color:#eaf2f7; font-size:30px; display:flex; align-items:center; justify-content:center;
+       backdrop-filter:blur(4px); user-select:none; cursor:pointer; transition:transform .08s, background .12s;}
+  .кнопка-ход:active{transform:scale(.94); background:rgba(245,179,1,.28)}
+  .экран{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+         background:radial-gradient(120% 100% at 50% 0%, rgba(9,26,35,.92), rgba(4,12,17,.98));
+         border-radius:14px; padding:18px; z-index:5; text-align:center; color:#e9f1f6;}
+  .окно{max-width:540px; width:100%;}
+  .окно h1{margin:0 0 6px; font-size:clamp(22px,4.6vw,36px); letter-spacing:.5px; line-height:1.08}
+  .окно h1 span{color:var(--жёлт)}
+  .подзаг{margin:0 0 14px; font-size:clamp(11px,2.4vw,13px); opacity:.72; letter-spacing:1.3px; text-transform:uppercase}
+  .правила{text-align:left; font-size:clamp(12px,2.3vw,14px); line-height:1.55; opacity:.92;
+           margin:0 auto 18px; max-width:430px; padding-left:18px}
+  .правила li{margin-bottom:6px}
+  .старт-кнопка{border:0; cursor:pointer; font-family:inherit; font-weight:800; letter-spacing:.6px;
+     font-size:16px; padding:15px 34px; border-radius:12px; color:#2a1d00;
+     background:linear-gradient(180deg,#ffd257,#f0a400); box-shadow:0 10px 26px rgba(245,179,1,.28);}
+  .старт-кнопка:active{transform:translateY(1px)}
+  .итоги{display:flex; gap:10px; justify-content:center; margin:6px 0 16px; flex-wrap:wrap}
+  .итог{background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.10);
+        border-radius:12px; padding:10px 16px; min-width:104px}
+  .итог .ц{font-size:clamp(20px,4vw,26px); font-weight:800; color:#ffd257; font-variant-numeric:tabular-nums}
+  .итог .п{font-size:10.5px; opacity:.7; letter-spacing:.6px; text-transform:uppercase}
+  .рекорд{margin:0 0 14px; font-size:13px; color:#9fe3b8; min-height:18px}
   .скрыто{display:none !important}
+  @media (max-width:560px){
+    .панель{font-size:11px; padding:6px 9px; gap:8px}
+    .время b{font-size:15px}
+    #бак-обёртка{min-width:104px}
+    .кнопка-ход{width:74px; height:74px; font-size:26px}
+    #комбо{font-size:32px}
+  }
 </style>
 </head>
 <body>
+<div id="обёртка">
+  <div id="рамка">
+    <canvas id="поле" width="960" height="540" aria-label="Игра: обработка корпуса"></canvas>
 
-<div class="шапка">
-  <div class="логотип">ОБРАБОТКА <span>КОРПУСА</span></div>
-  <div class="счёт">
-    <div>время: <b id="время">60</b> с</div>
-    <div>чисто: <b id="чисто">0</b>%</div>
-    <div>очки: <b id="очки">0</b></div>
-  </div>
-</div>
+    <div id="hud">
+      <div class="строка">
+        <div class="панель время">время <b id="hud-время">75</b><span class="мелко">с</span></div>
+        <div class="панель">чисто <b id="hud-чисто">0</b><span class="мелко">/ 10</span></div>
+        <div class="панель">очки <b id="hud-очки">0</b></div>
+      </div>
+      <div class="строка">
+        <div class="панель" id="бак-обёртка">
+          <div style="flex:1">препарат <b id="hud-бак">100</b><span class="мелко">%</span>
+            <div id="бак-полоса"><div id="бак-залив"></div></div>
+          </div>
+        </div>
+        <div class="панель мелко" id="hud-комбо">комбо ×1</div>
+      </div>
+    </div>
 
-<canvas id="поле" width="760" height="440"></canvas>
+    <div id="комбо">×2</div>
 
-<div class="подсказка">
-  Водите распылителем по подстилке. Грязные зоны темнеют, чистые светлеют.
-  Не задевайте коров — за это штраф. Цель: обработать как можно больше площади
-  за минуту.
-</div>
+    <div id="кнопки">
+      <div class="кнопка-ход" id="влево" role="button" aria-label="влево">◀</div>
+      <div class="кнопка-ход" id="вправо" role="button" aria-label="вправо">▶</div>
+    </div>
 
-<div class="экран" id="старт">
-  <div class="окно">
-    <h1>Обработка корпуса</h1>
-    <p>Вы — оператор дезинфекции. За минуту нужно обработать подстилку в корпусе
-       пудрой DutriRock.</p>
-    <ul>
-      <li>Водите распылителем — задевайте грязные участки</li>
-      <li>Чистые зоны светлеют, очки растут</li>
-      <li>Коровы двигаются: попадать по ним нельзя, штраф</li>
-      <li>Итог — процент обработанной площади</li>
-    </ul>
-    <button id="кнопка_старт">Начать смену</button>
-  </div>
-</div>
+    <div class="экран" id="старт">
+      <div class="окно">
+        <p class="подзаг">Dutrion · гигиена коровника</p>
+        <h1>ОБРАБОТКА <span>КОРПУСА</span></h1>
+        <p class="подзаг" style="margin-bottom:14px">смена оператора · 75 секунд</p>
+        <ul class="правила">
+          <li>Вы — оператор в защитном костюме, с распылителем и баком DutriRock.</li>
+          <li>Подходите к корове — облако препарата обрабатывает её подстилку.</li>
+          <li>Бак пустеет. Жёлтые канистры на полу пополняют запас.</li>
+          <li>Работа без пауз поднимает комбо: очки за корову растут.</li>
+          <li>Цель — 10 коров. Остаток времени даёт бонус.</li>
+        </ul>
+        <button class="старт-кнопка" id="кнопка-старт">Начать смену</button>
+        <p class="рекорд" id="старт-рекорд" style="margin-top:12px"></p>
+      </div>
+    </div>
 
-<div class="экран скрыто" id="финал">
-  <div class="окно">
-    <h1>Смена окончена</h1>
-    <p id="итог"></p>
-    <button id="кнопка_ещё">Ещё раз</button>
+    <div class="экран скрыто" id="финиш">
+      <div class="окно">
+        <h1 id="финиш-заголовок">Смена закрыта</h1>
+        <p class="подзаг" id="финиш-подпись">все коровы обработаны</p>
+        <div class="итоги">
+          <div class="итог"><div class="ц" id="ф-очки">0</div><div class="п">очки</div></div>
+          <div class="итог"><div class="ц" id="ф-чисто">0</div><div class="п">коров</div></div>
+          <div class="итог"><div class="ц" id="ф-время">0</div><div class="п">секунд в запасе</div></div>
+        </div>
+        <p class="рекорд" id="финиш-рекорд"></p>
+        <button class="старт-кнопка" id="кнопка-заново">Ещё смена</button>
+      </div>
+    </div>
   </div>
 </div>
 
 <script>
-const поле = document.getElementById("поле");
-const ктх = поле.getContext("2d");
-const эВремя = document.getElementById("время");
-const эЧисто = document.getElementById("чисто");
-const эОчки = document.getElementById("очки");
+(() => {
+"use strict";
 
-const Ш = поле.width, В = поле.height;
-const СЕТКА = 24;                     // колонки
-const КЛЕТКА = Ш / СЕТКА;
-const СТРОК = Math.floor(В / КЛЕТКА);
+const W = 960, H = 540;
+const КОРОВ = 10;
+const ВРЕМЯ = 75;
 
-let грязь = [];                       // 0..1 по клеткам
-let очки = 0;
-let попадания = 0;
-let секунды = 60;
-let играем = false;
-let последний = 0;
-let распылитель = {x: Ш / 2, y: В / 2, активен: false};
-let коровы = [];
+const canvas = document.getElementById("поле");
+const ctx = canvas.getContext("2d", { alpha: false });
 
-function обнулить() {
-  грязь = [];
-  for (let с = 0; с < СТРОК; с++) {
-    const ряд = [];
-    for (let к = 0; к < СЕТКА; к++) {
-      ряд.push(0.90 + Math.random() * 0.10);
-    }
-    грязь.push(ряд);
-  }
-  // пятна почище
-  for (let п = 0; п < 6; п++) {
-    const ск = Math.floor(Math.random() * СЕТКА);
-    const сс = Math.floor(Math.random() * СТРОК);
-    for (let дс = -1; дс <= 1; дс++) {
-      for (let дк = -1; дк <= 1; дк++) {
-        const с = сс + дс, к = ск + дк;
-        if (естьКлетка(с, к)) грязь[с][к] = Math.min(1, грязь[с][к] + 0.15);
-      }
-    }
-  }
-  коровы = [];
-  for (let и = 0; и < 5; и++) {
-    коровы.push({
-      x: 80 + Math.random() * (Ш - 160),
-      y: 70 + Math.random() * (В - 140),
-      vx: (Math.random() - 0.5) * 0.55,
-      vy: (Math.random() - 0.5) * 0.55,
-      r: 26 + Math.random() * 8
-    });
-  }
-  очки = 0;
-  попадания = 0;
-  секунды = 60;
-  обновить();
-}
-
-function естьКлетка(с, к) {
-  return с >= 0 && с < СТРОК && к >= 0 && к < СЕТКА;
-}
-
-function обновить() {
-  эВремя.textContent = Math.max(0, Math.ceil(секунды));
-  эЧисто.textContent = Math.round(процентЧистоты());
-  эОчки.textContent = Math.max(0, Math.round(очки - попадания * 10));
-}
-
-function процентЧистоты() {
-  let сумма = 0;
-  for (let с = 0; с < СТРОК; с++) {
-    for (let к = 0; к < СЕТКА; к++) {
-      сумма += 1 - грязь[с][к];
-    }
-  }
-  return сумма / (СТРОК * СЕТКА) * 100;
-}
-
-function нарисовать() {
-  ктх.clearRect(0, 0, Ш, В);
-
-  // подстилка
-  for (let с = 0; с < СТРОК; с++) {
-    for (let к = 0; к < СЕТКА; к++) {
-      const г = грязь[с][к];
-      const светлота = 205 - г * 145;
-      ктх.fillStyle = `rgb(${светлота * 0.92}, ${светлота * 0.88}, ${светлота * 0.72})`;
-      ктх.fillRect(к * КЛЕТКА, с * КЛЕТКА, КЛЕТКА + 1, КЛЕТКА + 1);
-    }
-  }
-
-  // кормушка и поилка
-  ктх.fillStyle = "#3c5566";
-  ктх.fillRect(20, В - 46, Ш - 40, 22);
-  ктх.fillStyle = "#2b7fa8";
-  ктх.fillRect(24, 16, 150, 18);
-
-  // коровы
-  коровы.forEach(к => {
-    ктх.beginPath();
-    ктх.arc(к.x, к.y, к.r, 0, Math.PI * 2);
-    ктх.fillStyle = "#f6f1e7";
-    ктх.fill();
-    ктх.lineWidth = 3;
-    ктх.strokeStyle = "#1d1d1b";
-    ктх.stroke();
-    ктх.beginPath();
-    ктх.arc(к.x - к.r * 0.35, к.y - к.r * 0.2, к.r * 0.28, 0, Math.PI * 2);
-    ктх.fillStyle = "#1d1d1b";
-    ктх.fill();
-  });
-
-  // облако распыла
-  if (распылитель.активен) {
-    const градиент = ктх.createRadialGradient(
-      распылитель.x, распылитель.y, 4,
-      распылитель.x, распылитель.y, 58);
-    градиент.addColorStop(0, "rgba(242,169,0,.75)");
-    градиент.addColorStop(1, "rgba(242,169,0,0)");
-    ктх.fillStyle = градиент;
-    ктх.beginPath();
-    ктх.arc(распылитель.x, распылитель.y, 58, 0, Math.PI * 2);
-    ктх.fill();
-  }
-
-  // распылитель
-  ктх.beginPath();
-  ктх.arc(распылитель.x, распылитель.y, 7, 0, Math.PI * 2);
-  ктх.fillStyle = "#12405a";
-  ктх.fill();
-  ктх.strokeStyle = "#fff";
-  ктх.lineWidth = 2;
-  ктх.stroke();
-}
-
-function обработать(дт) {
-  if (!распылитель.активен) return;
-  const радиус = 58;
-  const кЦентр = распылитель.x / КЛЕТКА;
-  const сЦентр = распылитель.y / КЛЕТКА;
-  const охват = Math.ceil(радиус / КЛЕТКА);
-
-  for (let с = Math.floor(сЦентр - охват); с <= Math.ceil(сЦентр + охват); с++) {
-    for (let к = Math.floor(кЦентр - охват); к <= Math.ceil(кЦентр + охват); к++) {
-      if (!естьКлетка(с, к)) continue;
-      const dx = (к + 0.5 - кЦентр) * КЛЕТКА;
-      const dy = (с + 0.5 - сЦентр) * КЛЕТКА;
-      const расстояние = Math.hypot(dx, dy);
-      if (расстояние > радиус) continue;
-      const сила = (1 - расстояние / радиус) * дт * 9;
-      const было = грязь[с][к];
-      грязь[с][к] = Math.max(0, было - сила);
-      очки += (было - грязь[с][к]) * 40;
-    }
-  }
-
-  // штраф за попадание по корове
-  коровы.forEach(к => {
-    const расстояние = Math.hypot(к.x - распылитель.x, к.y - распылитель.y);
-    if (расстояние < к.r + 18) {
-      попадания += 0.6;
-    }
-  });
-}
-
-function шаг(время) {
-  if (!играем) return;
-  const дт = Math.min(0.05, (время - последний) / 1000 || 0);
-  последний = время;
-
-  обработать(дт);
-
-  коровы.forEach(к => {
-    к.x += к.vx; к.y += к.vy;
-    if (к.x < к.r || к.x > Ш - к.r) к.vx *= -1;
-    if (к.y < к.r + 20 || к.y > В - к.r - 30) к.vy *= -1;
-  });
-
-  секунды -= дт;
-  обновить();
-  нарисовать();
-
-  if (секунды <= 0) {
-    закончить();
-    return;
-  }
-  requestAnimationFrame(шаг);
-}
-
-let очки_было = 0;
-
-function закончить() {
-  играем = false;
-  const процент = Math.round(процентЧистоты());
-  const итоговые = Math.max(0, Math.round(очки - попадания * 10 + процент * 3));
-  document.getElementById("итог").textContent =
-    `Обработано ${процент} % площади корпуса. Очки: ${итоговые}. ` +
-    (процент > 85 ? "Отличная смена — так и надо работать."
-     : процент > 65 ? "Нормально, но зоны у поилок остались грязными."
-     : "Слабо: половина корпуса не обработана, хозяйство такое не примет.");
-  document.getElementById("финал").classList.remove("скрыто");
-}
-
-function координаты(событие) {
-  const рамка = поле.getBoundingClientRect();
-  const точка = событие.touches ? событие.touches[0] : событие;
-  return {
-    x: (точка.clientX - рамка.left) * (Ш / рамка.width),
-    y: (точка.clientY - рамка.top) * (В / рамка.height)
+// полифилл roundRect для старых браузеров
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    const rr = Math.min(r === undefined ? 0 : r, Math.abs(w) / 2, Math.abs(h) / 2);
+    this.beginPath();
+    this.moveTo(x + rr, y);
+    this.arcTo(x + w, y, x + w, y + h, rr);
+    this.arcTo(x + w, y + h, x, y + h, rr);
+    this.arcTo(x, y + h, x, y, rr);
+    this.arcTo(x, y, x + w, y, rr);
+    this.closePath();
+    return this;
   };
 }
 
-поле.addEventListener("mousemove", е => {
-  const п = координаты(е);
-  распылитель.x = п.x; распылитель.y = п.y;
-  if (играем) нарисовать();
-});
-поле.addEventListener("mousedown", () => распылитель.активен = true);
-window.addEventListener("mouseup", () => распылитель.активен = false);
-поле.addEventListener("mouseleave", () => распылитель.активен = false);
+function подогнать() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+}
+подогнать();
+window.addEventListener("resize", подогнать);
 
-поле.addEventListener("touchstart", е => {
-  е.preventDefault();
-  const п = координаты(е);
-  распылитель.x = п.x; распылитель.y = п.y;
-  распылитель.активен = true;
-}, {passive: false});
-поле.addEventListener("touchmove", е => {
-  е.preventDefault();
-  const п = координаты(е);
-  распылитель.x = п.x; распылитель.y = п.y;
-  if (играем) нарисовать();
-}, {passive: false});
-поле.addEventListener("touchend", е => {
-  е.preventDefault();
-  распылитель.активен = false;
-}, {passive: false});
+// ── утилиты ─────────────────────────────────────────────────
+const случ = (a, b) => a + Math.random() * (b - a);
+const огр = (v, a, b) => (v < a ? a : v > b ? b : v);
+const эллипс = (x, y, rx, ry, поворот) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, поворот || 0, 0, Math.PI * 2); };
 
-function начать() {
-  document.getElementById("старт").classList.add("скрыто");
-  document.getElementById("финал").classList.add("скрыто");
-  обнулить();
-  играем = true;
-  последний = performance.now();
-  requestAnimationFrame(шаг);
+const ЗЕМЛЯ = 336;
+const ПОЛ_ИГРОКА = 548;
+
+// ── звук: синтез, без файлов ────────────────────────────────
+const Звук = (() => {
+  let ac = null, шум = null;
+  function старт() {
+    if (ac) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ac = new AC();
+      const буфер = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+      const д = буфер.getChannelData(0);
+      for (let i = 0; i < д.length; i++) д[i] = Math.random() * 2 - 1;
+      const ист = ac.createBufferSource();
+      ист.buffer = буфер; ист.loop = true;
+      const фильтр = ac.createBiquadFilter();
+      фильтр.type = "bandpass"; фильтр.frequency.value = 2500; фильтр.Q.value = 0.7;
+      шум = ac.createGain(); шум.gain.value = 0;
+      ист.connect(фильтр); фильтр.connect(шум); шум.connect(ac.destination);
+      ист.start();
+    } catch (e) { ac = null; }
+  }
+  function распыл(вкл) {
+    if (!ac || !шум) return;
+    шум.gain.setTargetAtTime(вкл ? 0.045 : 0, ac.currentTime, 0.07);
+  }
+  function тон(част, длит, тип, громк) {
+    if (!ac) return;
+    const о = ac.createOscillator(), g = ac.createGain();
+    о.type = тип || "sine"; о.frequency.value = част;
+    g.gain.setValueAtTime(0.0001, ac.currentTime);
+    g.gain.linearRampToValueAtTime(громк || 0.07, ac.currentTime + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + длит);
+    о.connect(g); g.connect(ac.destination);
+    о.start(); о.stop(ac.currentTime + длит + 0.02);
+  }
+  function му() { тон(188, 0.26, "sawtooth", 0.035); }
+  function шаг() { тон(70 + Math.random() * 40, 0.05, "triangle", 0.015); }
+  function готово() { тон(660, 0.08, "sine", 0.05); setTimeout(() => тон(880, 0.11, "sine", 0.04), 65); }
+  function бак() { тон(520, 0.1, "sine", 0.05); setTimeout(() => тон(700, 0.12, "sine", 0.04), 80); }
+  function финал(успех) {
+    const ноты = успех ? [523, 659, 784, 1047] : [392, 330, 262];
+    ноты.forEach((ч, i) => setTimeout(() => тон(ч, 0.34, "sine", 0.055), i * 130));
+  }
+  return { старт, распыл, му, шаг, готово, бак, финал };
+})();
+
+// ── состояние ───────────────────────────────────────────────
+let S = null;
+
+function новыйЗабег() {
+  const коровы = [];
+  for (let i = 0; i < КОРОВ; i++) {
+    коровы.push({
+      x: 92 + i * 86 + случ(-5, 5),
+      готово: 0, завершено: false, окрас: i % 4,
+      фаза: случ(0, 6), дыхание: случ(0, 6), голова: 0
+    });
+  }
+  const канистры = [250, 520, 790].map(x => ({ x, взята: false, фаза: случ(0, 6) }));
+  const зоны = [];
+  for (let i = 0; i < 6; i++) зоны.push({ x: 130 + i * 140 + случ(-20, 20), r: случ(26, 38), готово: 0, завершено: false });
+  return {
+    играет: true, время: ВРЕМЯ, очки: 0, комбо: 1, комбоТаймер: 0,
+    обработано: 0, бак: 100,
+    игрок: { x: 480, vx: 0, шаг: 0, dir: 1 },
+    коровы, канистры, зоны, частицы: [], всплески: []
+  };
 }
 
-document.getElementById("кнопка_старт").addEventListener("click", начать);
-document.getElementById("кнопка_ещё").addEventListener("click", начать);
+// ── HUD ─────────────────────────────────────────────────────
+const $время = document.getElementById("hud-время");
+const $чисто = document.getElementById("hud-чисто");
+const $очки = document.getElementById("hud-очки");
+const $бакЧисло = document.getElementById("hud-бак");
+const $залив = document.getElementById("бак-залив");
+const $комбо = document.getElementById("hud-комбо");
+const $комбоБольшой = document.getElementById("комбо");
 
-обнулить();
-нарисовать();
+let таймерКомбо = 0;
+function hud() {
+  $время.textContent = Math.max(0, Math.ceil(S.время));
+  $чисто.textContent = S.обработано;
+  $очки.textContent = S.очки;
+  $бакЧисло.textContent = Math.round(S.бак);
+  $залив.style.width = Math.round(S.бак) + "%";
+  $залив.style.background = S.бак < 25
+    ? "linear-gradient(90deg,#c8482f,#e2843a)"
+    : "linear-gradient(90deg,#58c07a,#a8e063)";
+  $комбо.textContent = "комбо ×" + S.комбо;
+}
+function показатьКомбо(множитель) {
+  $комбоБольшой.textContent = "×" + множитель;
+  $комбоБольшой.style.opacity = "1";
+  $комбоБольшой.style.transform = "translate(-50%,-50%) scale(1)";
+  clearTimeout(таймерКомбо);
+  таймерКомбо = setTimeout(() => {
+    $комбоБольшой.style.opacity = "0";
+    $комбоБольшой.style.transform = "translate(-50%,-50%) scale(.6)";
+  }, 600);
+}
+
+// ── ввод ────────────────────────────────────────────────────
+const клавиши = { влево: false, вправо: false };
+window.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A" || e.key === "ф" || e.key === "Ф") клавиши.влево = true;
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D" || e.key === "в" || e.key === "В") клавиши.вправо = true;
+});
+window.addEventListener("keyup", e => {
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A" || e.key === "ф" || e.key === "Ф") клавиши.влево = false;
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D" || e.key === "в" || e.key === "В") клавиши.вправо = false;
+});
+
+function привязатьКнопку(id, имя) {
+  const эл = document.getElementById(id);
+  const вкл = e => { e.preventDefault(); клавиши[имя] = true; };
+  const выкл = e => { e.preventDefault(); клавиши[имя] = false; };
+  эл.addEventListener("pointerdown", вкл);
+  эл.addEventListener("pointerup", выкл);
+  эл.addEventListener("pointerleave", выкл);
+  эл.addEventListener("pointercancel", выкл);
+  эл.addEventListener("contextmenu", e => e.preventDefault());
+}
+привязатьКнопку("влево", "влево");
+привязатьКнопку("вправо", "вправо");
+
+// ── старт / финиш ───────────────────────────────────────────
+const $старт = document.getElementById("старт");
+const $финиш = document.getElementById("финиш");
+
+function рекорд() {
+  try { return Number(localStorage.getItem("dutrirock_рекорд") || 0) || 0; } catch (e) { return 0; }
+}
+function записатьРекорд(з) {
+  try { localStorage.setItem("dutrirock_рекорд", String(з)); } catch (e) {}
+}
+document.getElementById("старт-рекорд").textContent = рекорд() > 0 ? "рекорд смены: " + рекорд() : "";
+
+document.getElementById("кнопка-старт").addEventListener("click", () => {
+  Звук.старт();
+  $старт.classList.add("скрыто");
+  $финиш.classList.add("скрыто");
+  S = новыйЗабег();
+  hud();
+});
+document.getElementById("кнопка-заново").addEventListener("click", () => {
+  $финиш.classList.add("скрыто");
+  S = новыйЗабег();
+  hud();
+});
+
+function завершить(успех) {
+  S.играет = false;
+  Звук.распыл(false);
+  Звук.финал(успех);
+  const остаток = Math.max(0, Math.round(S.время));
+  let итог = S.очки;
+  if (успех) итог += 500 + остаток * 8;
+  const было = рекорд();
+  const новый = итог > было;
+  if (новый) записатьРекорд(итог);
+  document.getElementById("финиш-заголовок").textContent = успех ? "Смена закрыта" : "Время вышло";
+  document.getElementById("финиш-подпись").textContent = успех
+    ? "все 10 коров обработаны"
+    : "обработано " + S.обработано + " из 10";
+  document.getElementById("ф-очки").textContent = итог;
+  document.getElementById("ф-чисто").textContent = S.обработано;
+  document.getElementById("ф-время").textContent = остаток;
+  document.getElementById("финиш-рекорд").textContent = новый
+    ? "новый рекорд: " + итог
+    : "рекорд: " + Math.max(было, итог);
+  $финиш.classList.remove("скрыто");
+}
+
+// ── обновление ──────────────────────────────────────────────
+function обновить(dt) {
+  if (!S || !S.играет) return;
+
+  S.время -= dt;
+  if (S.время <= 0) { S.время = 0; завершить(false); return; }
+
+  const и = S.игрок;
+  let цель = 0;
+  if (клавиши.влево) цель -= 1;
+  if (клавиши.вправо) цель += 1;
+  и.vx += цель * 1600 * dt;
+  и.vx *= Math.pow(0.0015, dt);
+  и.vx = огр(и.vx, -340, 340);
+  и.x = огр(и.x + и.vx * dt, 78, 884);
+
+  const двигается = Math.abs(и.vx) > 24;
+  if (двигается) {
+    const было = Math.floor(и.шаг * 2);
+    и.шаг += dt * Math.abs(и.vx) * 0.045;
+    if (Math.floor(и.шаг * 2) !== было) Звук.шаг();
+  }
+  if (Math.abs(и.vx) > 8) и.dir = и.vx > 0 ? 1 : -1;
+
+  const распыляет = S.бак > 0.5;
+  Звук.распыл(распыляет);
+
+  if (распыляет) {
+    S.бак = Math.max(0, S.бак - dt * 8.2);
+    const соплоX = и.x + и.dir * 32;
+    const соплоУ = ПОЛ_ИГРОКА - 98;
+    const сколько = Math.max(1, Math.round(dt * 240));
+    for (let k = 0; k < сколько; k++) {
+      S.частицы.push({
+        x: соплоX + случ(-7, 7), y: соплоУ + случ(-6, 6),
+        vx: и.dir * случ(8, 64) + случ(-24, 24),
+        vy: случ(-160, -60),
+        r: случ(4, 12), жизнь: 0, макс: случ(0.7, 1.4)
+      });
+    }
+  }
+
+  for (let k = S.частицы.length - 1; k >= 0; k--) {
+    const ч = S.частицы[k];
+    ч.жизнь += dt;
+    if (ч.жизнь >= ч.макс) { S.частицы.splice(k, 1); continue; }
+    ч.x += ч.vx * dt; ч.y += ч.vy * dt;
+    ч.vy += 24 * dt; ч.vx *= Math.pow(0.25, dt);
+    ч.r += dt * 15;
+  }
+
+  // коровы
+  let новая = false;
+  for (const к of S.коровы) {
+    if (к.завершено) continue;
+    if (Math.abs(и.x - к.x) < 74 && S.бак > 0.5) {
+      к.готово += dt * 1.15;
+      к.голова += dt * 2;
+      if (к.готово >= 1) {
+        к.готово = 1; к.завершено = true;
+        S.обработано++;
+        const прибавка = 100 * S.комбо;
+        S.очки += прибавка;
+        S.комбо = Math.min(9, S.комбо + 1);
+        S.комбоТаймер = 2.6;
+        показатьКомбо(S.комбо);
+        S.всплески.push({ x: к.x, y: ЗЕМЛЯ - 132, текст: "+" + прибавка, жизнь: 0, макс: 1.15 });
+        Звук.готово(); Звук.му();
+        новая = true;
+      }
+    }
+  }
+  if (!новая && S.комбо > 1) {
+    S.комбоТаймер -= dt;
+    if (S.комбоТаймер <= 0) S.комбо = 1;
+  }
+
+  // зоны грязи
+  for (const з of S.зоны) {
+    if (з.завершено) continue;
+    if (Math.abs(и.x - з.x) < 58 && S.бак > 0.5) {
+      з.готово += dt * 1.5;
+      if (з.готово >= 1) {
+        з.завершено = true;
+        S.очки += 30;
+        S.всплески.push({ x: з.x, y: ПОЛ_ИГРОКА - 30, текст: "+30", жизнь: 0, макс: 0.85 });
+        Звук.готово();
+      }
+    }
+  }
+
+  // канистры
+  for (const к of S.канистры) {
+    if (к.взята) continue;
+    if (Math.abs(и.x - к.x) < 34) {
+      к.взята = true;
+      S.бак = Math.min(100, S.бак + 42);
+      S.всплески.push({ x: к.x, y: ПОЛ_ИГРОКА - 44, текст: "+42 %", жизнь: 0, макс: 1.1 });
+      Звук.бак();
+    }
+  }
+
+  for (let k = S.всплески.length - 1; k >= 0; k--) {
+    const в = S.всплески[k];
+    в.жизнь += dt; в.y -= dt * 30;
+    if (в.жизнь >= в.макс) S.всплески.splice(k, 1);
+  }
+
+  hud();
+  if (S.обработано >= КОРОВ) завершить(true);
+}
+
+// ── отрисовка ───────────────────────────────────────────────
+function фон(t) {
+  const стена = ctx.createLinearGradient(0, 0, 0, ЗЕМЛЯ);
+  стена.addColorStop(0, "#1b2930");
+  стена.addColorStop(0.55, "#2a3b45");
+  стена.addColorStop(1, "#32444e");
+  ctx.fillStyle = стена;
+  ctx.fillRect(0, 0, W, ЗЕМЛЯ + 40);
+
+  // доски
+  ctx.save();
+  ctx.globalAlpha = 0.14;
+  ctx.strokeStyle = "#0b151b"; ctx.lineWidth = 2;
+  for (let y = 26; y < 300; y += 34) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y + ((y / 34) % 2 ? 3 : -3)); ctx.stroke();
+  }
+  ctx.restore();
+
+  // окна и лучи
+  for (let i = 0; i < 4; i++) {
+    const x = 88 + i * 236, y = 58, w = 132, h = 116;
+    const окно = ctx.createLinearGradient(x, y, x + w, y + h);
+    окно.addColorStop(0, "rgba(255,238,186,.34)");
+    окно.addColorStop(0.6, "rgba(255,224,152,.14)");
+    окно.addColorStop(1, "rgba(170,205,222,.10)");
+    ctx.fillStyle = окно; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = "rgba(12,22,28,.6)"; ctx.lineWidth = 5;
+    ctx.strokeRect(x, y, w, h);
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w / 2, y + h);
+    ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2);
+    ctx.stroke();
+    ctx.save();
+    ctx.globalAlpha = 0.06; ctx.fillStyle = "#ffe9ae";
+    ctx.beginPath();
+    ctx.moveTo(x + 8, y + h); ctx.lineTo(x + w - 8, y + h);
+    ctx.lineTo(x + w + 130, ЗЕМЛЯ + 110); ctx.lineTo(x - 50, ЗЕМЛЯ + 110);
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+
+  // балки
+  ctx.fillStyle = "#15232a"; ctx.fillRect(0, 0, W, 22);
+  ctx.fillStyle = "#21323b";
+  for (let x = 40; x < W; x += 150) ctx.fillRect(x, 22, 12, 18);
+
+  // пол
+  const пол = ctx.createLinearGradient(0, ЗЕМЛЯ, 0, H);
+  пол.addColorStop(0, "#8a6d34");
+  пол.addColorStop(0.34, "#b08c45");
+  пол.addColorStop(1, "#6a5024");
+  ctx.fillStyle = пол; ctx.fillRect(0, ЗЕМЛЯ, W, H - ЗЕМЛЯ);
+
+  // солома
+  for (let i = 0; i < 240; i++) {
+    const sx = (i * 137.5) % W;
+    const sy = ЗЕМЛЯ + 8 + ((i * 71.3) % (H - ЗЕМЛЯ - 12));
+    const дл = 8 + ((i * 13) % 22);
+    ctx.strokeStyle = i % 3 === 0 ? "rgba(95,72,28,.45)" : (i % 3 === 1 ? "rgba(158,124,60,.5)" : "rgba(58,42,16,.4)");
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + дл, sy + (i % 2 ? 1.6 : -1.4)); ctx.stroke();
+  }
+
+  // разделители стойл
+  ctx.save();
+  ctx.globalAlpha = 0.45; ctx.strokeStyle = "#293a43"; ctx.lineWidth = 6;
+  for (let i = 0; i <= КОРОВ; i++) {
+    const x = 52 + i * 86;
+    ctx.beginPath(); ctx.moveTo(x, ЗЕМЛЯ - 4); ctx.lineTo(x + 3, ЗЕМЛЯ - 76); ctx.stroke();
+  }
+  ctx.restore();
+
+  // виньетка
+  const в = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H * 1.05);
+  в.addColorStop(0, "rgba(0,0,0,0)");
+  в.addColorStop(1, "rgba(0,0,0,.40)");
+  ctx.fillStyle = в; ctx.fillRect(0, 0, W, H);
+}
+
+const ОКРАСЫ = [
+  { тело: "#f2f1ec", тень: "#cfd0d2", пятно: "#2b3033" },
+  { тело: "#c98a52", тень: "#a86c37", пятно: "#f0dcc0" },
+  { тело: "#e6dccb", тень: "#c2b59f", пятно: "#6b5d4b" },
+  { тело: "#8f8b84", тень: "#6f6b65", пятно: "#46423d" }
+];
+
+function корова(к, t, подсветка) {
+  const x = к.x, y = ЗЕМЛЯ;
+  const о = ОКРАСЫ[к.окрас];
+  const дышит = 1 + Math.sin(t * 1.6 + к.дыхание) * 0.012;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(0.92, 0.92);
+
+  ctx.fillStyle = "rgba(0,0,0,.30)";
+  эллипс(0, 2, 56, 12); ctx.fill();
+
+  // хвост
+  ctx.save();
+  ctx.translate(-52, -52);
+  ctx.rotate(Math.sin(t * 2.1 + к.фаза) * 0.2);
+  ctx.strokeStyle = о.тень; ctx.lineWidth = 4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-10, 18, -6, 40); ctx.stroke();
+  ctx.fillStyle = о.пятно; эллипс(-6, 42, 5, 8); ctx.fill();
+  ctx.restore();
+
+  // ноги
+  ctx.fillStyle = о.тень; ctx.fillRect(-38, -26, 10, 26); ctx.fillRect(-20, -26, 10, 26);
+  ctx.fillStyle = о.тело; ctx.fillRect(20, -28, 11, 28); ctx.fillRect(38, -28, 11, 28);
+  ctx.fillStyle = "rgba(0,0,0,.16)"; ctx.fillRect(20, -8, 11, 8); ctx.fillRect(38, -8, 11, 8);
+
+  // тело
+  const тело = ctx.createLinearGradient(0, -96, 0, -34);
+  тело.addColorStop(0, о.тело); тело.addColorStop(1, о.тень);
+  ctx.fillStyle = тело;
+  эллипс(0, -62 * дышит, 56, 30 * дышит); ctx.fill();
+
+  // пятна
+  ctx.save(); ctx.globalAlpha = 0.92; ctx.fillStyle = о.пятно;
+  эллипс(-26, -70, 16, 12, 0.4); ctx.fill();
+  эллипс(6, -58, 13, 10, -0.3); ctx.fill();
+  эллипс(30, -72, 9, 7, 0.2); ctx.fill();
+  ctx.restore();
+
+  ctx.save(); ctx.globalAlpha = 0.2; ctx.fillStyle = "#fff";
+  эллипс(-6, -78, 34, 7); ctx.fill(); ctx.restore();
+
+  // вымя
+  ctx.fillStyle = "#e6b9ad"; эллипс(-6, -34, 13, 9); ctx.fill();
+
+  // шея и голова
+  const поворот = подсветка ? 0.32 * Math.sin(к.голова) : 0.05 * Math.sin(t * 0.7 + к.фаза);
+  ctx.save();
+  ctx.translate(48, -74);
+  ctx.rotate(поворот);
+  ctx.fillStyle = о.тело;
+  ctx.beginPath();
+  ctx.moveTo(-8, 14); ctx.lineTo(16, 2); ctx.lineTo(20, 16); ctx.lineTo(-4, 26);
+  ctx.closePath(); ctx.fill();
+  const гол = ctx.createLinearGradient(8, -10, 26, 18);
+  гол.addColorStop(0, о.тело); гол.addColorStop(1, о.тень);
+  ctx.fillStyle = гол;
+  эллипс(16, 6, 17, 13, 0.25); ctx.fill();
+  ctx.fillStyle = "#e8c6b8"; эллипс(27, 12, 9, 7, 0.3); ctx.fill();
+  ctx.fillStyle = "rgba(40,25,20,.55)"; эллипс(31, 13, 1.8, 1.3); ctx.fill();
+  ctx.fillStyle = "#1a1410"; эллипс(19, 2, 2.6, 2.6); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.75)"; эллипс(19.8, 1.2, 0.9, 0.9); ctx.fill();
+  ctx.fillStyle = о.тень; эллипс(6, -4, 7, 4, -0.5); ctx.fill();
+  ctx.restore();
+
+  // индикатор
+  if (!к.завершено) {
+    const ш = 46, в = 5, xx = -ш / 2, yy = -118;
+    ctx.fillStyle = "rgba(8,18,24,.55)";
+    ctx.beginPath(); ctx.roundRect(xx, yy, ш, в, 3); ctx.fill();
+    const град = ctx.createLinearGradient(xx, 0, xx + ш, 0);
+    град.addColorStop(0, "#7ee0a0"); град.addColorStop(1, "#c7f07d");
+    ctx.fillStyle = град;
+    ctx.beginPath(); ctx.roundRect(xx, yy, ш * огр(к.готово, 0, 1), в, 3); ctx.fill();
+  } else {
+    ctx.save();
+    ctx.translate(0, -116);
+    ctx.fillStyle = "rgba(57,160,107,.95)";
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#eafff2"; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-4.5, 0); ctx.lineTo(-1, 4.5); ctx.lineTo(5, -4); ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = 0.15 + 0.04 * Math.sin(t * 2);
+    ctx.fillStyle = "#7ee0a0"; эллипс(0, -58, 62, 34); ctx.fill();
+    ctx.restore();
+  }
+
+  if (подсветка) {
+    ctx.save();
+    ctx.globalAlpha = 0.10 + 0.04 * Math.sin(t * 9);
+    ctx.fillStyle = "#d8f5ff"; эллипс(0, -70, 74, 52); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function игрок(и, t) {
+  const шаг = Math.sin(и.шаг) * (Math.abs(и.vx) > 30 ? 1 : 0.12);
+  const наклон = огр(и.vx / 950, -0.10, 0.10);
+
+  ctx.save();
+  ctx.translate(и.x, ПОЛ_ИГРОКА);
+  ctx.fillStyle = "rgba(0,0,0,.38)"; эллипс(0, 0, 34, 9); ctx.fill();
+  ctx.rotate(наклон);
+
+  // ноги
+  ctx.strokeStyle = "#cfd6db"; ctx.lineWidth = 9; ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-6, -46); ctx.lineTo(-9 + шаг * 11, -2);
+  ctx.moveTo(7, -46); ctx.lineTo(10 - шаг * 11, -2);
+  ctx.stroke();
+  ctx.fillStyle = "#243037";
+  эллипс(-9 + шаг * 11, -1, 7, 4); ctx.fill();
+  эллипс(10 - шаг * 11, -1, 7, 4); ctx.fill();
+
+  // корпус
+  const комб = ctx.createLinearGradient(-20, -108, 20, -40);
+  комб.addColorStop(0, "#fbfdfe"); комб.addColorStop(0.55, "#e6edf2"); комб.addColorStop(1, "#c3ced6");
+  ctx.fillStyle = комб;
+  ctx.beginPath(); ctx.roundRect(-21, -108, 42, 64, 12); ctx.fill();
+  ctx.save(); ctx.globalAlpha = 0.32; ctx.strokeStyle = "#9fb0ba"; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(-12, -98); ctx.lineTo(-14, -56);
+  ctx.moveTo(4, -96); ctx.lineTo(6, -54); ctx.stroke(); ctx.restore();
+  ctx.fillStyle = "#8d9aa3"; ctx.fillRect(-21, -52, 42, 6);
+
+  // бак
+  const бакг = ctx.createLinearGradient(-36, -104, -14, -64);
+  бакг.addColorStop(0, "#ffd257"); бакг.addColorStop(1, "#dc9a00");
+  ctx.fillStyle = бакг;
+  ctx.beginPath(); ctx.roundRect(-36, -104, 17, 44, 7); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.35)";
+  ctx.beginPath(); ctx.roundRect(-33, -100, 5, 34, 3); ctx.fill();
+  const уровень = огр((S ? S.бак : 100) / 100, 0, 1);
+  ctx.fillStyle = "rgba(255,255,255,.22)";
+  ctx.fillRect(-34, -66 - 32 * уровень, 13, 32 * уровень);
+
+  // шланг
+  ctx.strokeStyle = "#2b3a42"; ctx.lineWidth = 4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-26, -96); ctx.quadraticCurveTo(-40, -70, -18, -56); ctx.stroke();
+
+  // рука и распылитель
+  const napr = и.dir;
+  ctx.save();
+  ctx.translate(11 * napr, -92);
+  ctx.strokeStyle = "#e9f0f5"; ctx.lineWidth = 9; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(22 * napr, 10); ctx.stroke();
+  ctx.fillStyle = "#2f6fa8"; эллипс(24 * napr, 11, 6, 5); ctx.fill();
+  const р = ctx.createLinearGradient(24 * napr, 4, 40 * napr, 14);
+  р.addColorStop(0, "#4a5b64"); р.addColorStop(1, "#1f2b32");
+  ctx.fillStyle = р;
+  ctx.save(); ctx.translate(31 * napr, 12); ctx.rotate(napr * 0.2);
+  ctx.beginPath(); ctx.roundRect(-6, -4, 18, 8, 3); ctx.fill();
+  ctx.fillStyle = "#c9d4da";
+  ctx.beginPath(); ctx.roundRect(12 * napr, -2, 6, 4, 2); ctx.fill();
+  ctx.restore();
+  ctx.restore();
+
+  // голова
+  ctx.save();
+  ctx.translate(0, -118);
+  const кап = ctx.createLinearGradient(-14, -16, 14, 14);
+  кап.addColorStop(0, "#ffffff"); кап.addColorStop(1, "#cfd9e0");
+  ctx.fillStyle = кап;
+  ctx.beginPath(); ctx.arc(0, -2, 15, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-15, -2); ctx.quadraticCurveTo(-22, 12, -13, 16);
+  ctx.lineTo(13, 16); ctx.quadraticCurveTo(22, 12, 15, -2); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#d8b295"; эллипс(0, 2, 9, 8); ctx.fill();
+  ctx.fillStyle = "#274a6d";
+  ctx.beginPath(); ctx.roundRect(-8, 2, 17, 12, 5); ctx.fill();
+  ctx.fillStyle = "#3f6f9c"; эллипс(-4, 8, 4.5, 4); ctx.fill(); эллипс(4, 8, 4.5, 4); ctx.fill();
+  ctx.fillStyle = "rgba(180,225,240,.85)";
+  эллипс(-4, -2, 4, 3); ctx.fill(); эллипс(5, -2, 4, 3); ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function зона(з, t) {
+  const x = з.x, y = ПОЛ_ИГРОКА - 8;
+  const пульс = 1 + Math.sin(t * 2.4 + з.x) * 0.05;
+  ctx.save();
+  ctx.globalAlpha = з.завершено ? 0.10 : 0.55;
+  const г = ctx.createRadialGradient(x, y, 2, x, y, з.r * пульс);
+  г.addColorStop(0, "rgba(60,42,18,.9)");
+  г.addColorStop(0.6, "rgba(76,56,24,.5)");
+  г.addColorStop(1, "rgba(76,56,24,0)");
+  ctx.fillStyle = г;
+  эллипс(x, y, з.r * пульс, з.r * 0.44 * пульс); ctx.fill();
+  if (!з.завершено) {
+    ctx.globalAlpha = 0.5; ctx.fillStyle = "#3c2c14";
+    for (let i = 0; i < 4; i++) {
+      const а = i * 1.7 + з.x;
+      эллипс(x + Math.cos(а) * з.r * 0.5, y + Math.sin(а) * з.r * 0.2, 3.2, 2.2); ctx.fill();
+    }
+    if (з.готово > 0.02) {
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = "#9fe3b8"; ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, з.r * 0.75, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * з.готово);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function канистра(к, t) {
+  if (к.взята) return;
+  const парение = Math.sin(t * 2 + к.фаза) * 2;
+  ctx.save();
+  ctx.translate(к.x, ПОЛ_ИГРОКА - 8 + парение);
+  ctx.fillStyle = "rgba(0,0,0,.3)"; эллипс(0, 4, 16, 5); ctx.fill();
+  const г = ctx.createLinearGradient(-12, -30, 12, 0);
+  г.addColorStop(0, "#ffe07a"); г.addColorStop(1, "#d99a00");
+  ctx.fillStyle = г;
+  ctx.beginPath(); ctx.roundRect(-12, -30, 24, 30, 5); ctx.fill();
+  ctx.fillStyle = "#8a5f00"; ctx.fillRect(-6, -36, 12, 8);
+  ctx.fillStyle = "rgba(255,255,255,.45)";
+  ctx.beginPath(); ctx.roundRect(-8, -26, 5, 20, 2); ctx.fill();
+  ctx.globalAlpha = 0.22 + 0.1 * Math.sin(t * 3 + к.фаза);
+  ctx.fillStyle = "#ffd257"; эллипс(0, -16, 22, 22); ctx.fill();
+  ctx.restore();
+}
+
+function частицыСлой() {
+  for (const ч of S.частицы) {
+    const k = ч.жизнь / ч.макс;
+    const альфа = (1 - k) * 0.55;
+    if (альфа <= 0.012) continue;
+    const г = ctx.createRadialGradient(ч.x, ч.y, 0, ч.x, ч.y, ч.r);
+    г.addColorStop(0, "rgba(232,247,255," + альфа + ")");
+    г.addColorStop(0.65, "rgba(206,236,250," + альфа * 0.55 + ")");
+    г.addColorStop(1, "rgba(200,235,250,0)");
+    ctx.fillStyle = г;
+    ctx.beginPath(); ctx.arc(ч.x, ч.y, ч.r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function всплески() {
+  for (const в of S.всплески) {
+    const k = в.жизнь / в.макс;
+    ctx.save();
+    ctx.globalAlpha = 1 - k;
+    ctx.font = "bold 22px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = 3;
+    ctx.strokeText(в.текст, в.x, в.y);
+    ctx.fillStyle = "#ffe08a";
+    ctx.fillText(в.текст, в.x, в.y);
+    ctx.restore();
+  }
+}
+
+// ── цикл кадра ──────────────────────────────────────────────
+let прошлый = 0;
+function кадр(времяМс) {
+  const t = времяМс / 1000;
+  const dt = Math.min(0.05, прошлый ? (времяМс - прошлый) / 1000 : 1 / 60);
+  прошлый = времяМс;
+
+  if (!S) {
+    ctx.fillStyle = "#14262f"; ctx.fillRect(0, 0, W, H);
+    фон(t);
+    for (let i = 0; i < 6; i++) {
+      корова({ x: 118 + i * 146, окрас: i % 4, готово: 0, завершено: false,
+               фаза: i * 1.3, дыхание: i, голова: 0 }, t, false);
+    }
+    requestAnimationFrame(кадр);
+    return;
+  }
+
+  обновить(dt);
+
+  фон(t);
+  for (const к of S.коровы) {
+    const подсветка = S.играет && !к.завершено && Math.abs(S.игрок.x - к.x) < 74 && S.бак > 0.5;
+    корова(к, t, подсветка);
+  }
+  for (const з of S.зоны) зона(з, t);
+  for (const к of S.канистры) канистра(к, t);
+  игрок(S.игрок, t);
+  частицыСлой();
+  всплески();
+
+  ctx.save();
+  ctx.globalCompositeOperation = "overlay";
+  ctx.globalAlpha = 0.05;
+  ctx.fillStyle = "#ffcf8a";
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+
+  requestAnimationFrame(кадр);
+}
+requestAnimationFrame(кадр);
+})();
 </script>
 </body>
 </html>
